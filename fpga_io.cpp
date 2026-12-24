@@ -16,6 +16,7 @@
 #include "menu.h"
 #include "shmem.h"
 #include "offload.h"
+#include "ide.h"
 
 #include "fpga_base_addr_ac5.h"
 #include "fpga_manager.h"
@@ -428,6 +429,9 @@ int fpga_load_rbf(const char *name, const char *cfg, const char *xml)
 	OsdDisable();
 	static char path[1024];
 	int ret = 0;
+	static const char *menu = "menu.rbf";
+
+	if (!name) name = menu;
 
 	if(cfg)
 	{
@@ -440,7 +444,7 @@ int fpga_load_rbf(const char *name, const char *cfg, const char *xml)
 	printf("Loading RBF: %s\n", name);
 
 	if(name[0] == '/') strcpy(path, name);
-	else sprintf(path, "%s/%s", !strcasecmp(name, "menu.rbf") ? getStorageDir(0) : getRootDir(), name);
+	else sprintf(path, "%s/%s", !strcasecmp(name, menu) ? getStorageDir(0) : getRootDir(), name);
 
 	int rbf = open(path, O_RDONLY);
 	if (rbf < 0)
@@ -503,7 +507,20 @@ int fpga_load_rbf(const char *name, const char *cfg, const char *xml)
 	}
 	close(rbf);
 
-	app_restart(!strcasecmp(name, "menu.rbf") ? "menu.rbf" : path, xml);
+	if (!strcasecmp(name, menu)) app_restart(menu);
+	else
+	{
+		char* buf = (char *)malloc(1024 * 3);
+		if (buf)
+		{
+			sprintf(buf, "%s\n%s\n", path, xml ? xml : "");
+			FileSaveConfig("core.txt", buf, strlen(buf));
+			free(buf);
+		}
+
+		app_restart(path, xml);
+	}
+
 	return ret;
 }
 
@@ -587,6 +604,7 @@ int fpga_get_hdmi_int()
 
 void reboot(int cold)
 {
+	ide_flush();
 	sync();
 	fpga_core_reset(1);
 
@@ -619,6 +637,7 @@ char *getappname()
 
 void app_restart(const char *path, const char *xml, const char *exe)
 {
+	ide_flush();
 	sync();
 	fpga_core_reset(1);
 

@@ -573,6 +573,17 @@ static int run_command(int code, int lba)
 	return 1;
 }
 
+char is_cdgplayer()
+{
+	static int is_cdgplayer_type = 0;
+	if (!is_cdgplayer_type && user_io_get_core_name(1)[0])
+	{
+		is_cdgplayer_type = strcasecmp(user_io_get_core_name(1), "CDGPLAYER") ? 2 : 1;
+		if (is_cdgplayer_type == 1) core_poll = cdg_poll;
+	}
+	return (is_cdgplayer_type == 1);
+}
+
 void cdg_poll()
 {
 	poll_tray();
